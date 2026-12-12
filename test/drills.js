@@ -406,6 +406,7 @@ async function drillAsk() {
   const m2 = await startMock(sc());
   const p = factory(['--repo', b.repo, '--request', REQUEST], baseEnv(m2, { FACTORY_ASK_WAIT_MS: '30000', FACTORY_REPORT_URL: rx.url }));
   const asked = await waitFor(() => fs.existsSync(path.join(b.repo, 'factory-logs', 'questions', 'q1.md')), 30000);
+  if (asked) await waitFor(() => rx.posts.some((x) => x.type === 'heartbeat' && x.status === 'waiting_on_human'), 15000);
   if (asked) spawnSync(process.execPath, [path.join(ROOT, 'bin', 'answer.js'), b.repo, '1', 'Keep letters'], { encoding: 'utf8' });
   const r2 = await p;
   const s2 = readJson(path.join(b.repo, 'factory-logs', 'state.json'));

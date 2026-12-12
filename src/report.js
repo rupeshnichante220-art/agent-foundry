@@ -97,12 +97,38 @@ export class Reporter {
   send(msg) {
     // 30 messages a minute per team: drop routine heartbeats that come too fast; pipeline and done always go
     const now = Date.now();
-    if (msg.type === 'heartbeat' && now - (this.lastSent || 0) < 1500) return Promise.resolve(false);
-    this.lastSent = now;
+    if (msg.type === 'heartbeat' && (now - (this.lastSent || 0) < 1500 || this.queue_?.length)) {
+      // too soon: queue it (newest wins only among identical stage+status) and drain one every ~1.6 s,
+      // so a status change such as waiting_on_human is never lost
+      if (this.finished) return Promise.resolve(false);
+      this.queue_ = this.queue_ || [];
+      const last = this.queue_[this.queue_.length - 1];
+      if (last && last.stage === msg.stage && last.status === msg.status) this.queue_[this.queue_.length - 1] = msg;
+      else this.queue_.push(msg);
+      if (this.queue_.length > 6) this.queue_.splice(0, this.queue_.length - 6);
+      this.drain();
+      return Promise.resolve(false);
+    }
+    return this.dispatch(msg);
+  }
+
+  dispatch(msg) {
+    this.lastSent = Date.now();
     const p = this.sendNow(msg);
     this.pending.add(p);
     p.finally(() => this.pending.delete(p));
     return p;
+  }
+
+  drain() {
+    if (this.trailing) return;
+    this.trailing = setTimeout(() => {
+      this.trailing = null;
+      const next = (this.queue_ || []).shift();
+      if (next && !this.finished) this.dispatch(next);
+      if (this.queue_?.length && !this.finished) this.drain();
+    }, Math.max(100, 1600 - (Date.now() - (this.lastSent || 0))));
+    this.trailing.unref?.();
   }
 
   async sendNow(msg) {
@@ -163,6 +189,9 @@ export class Reporter {
   async done() {
     this.finished = true;
     this.stopTimer();
+    if (this.trailing) clearTimeout(this.trailing);
+    this.trailing = null;
+    this.queue_ = [];
     await Promise.allSettled([...this.pending]);
     return this.send(this.doneMessage());
   }
