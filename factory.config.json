@@ -1,0 +1,43 @@
+{
+  "team": "my-team",
+  "llm": {
+    "baseUrl": "http://localhost:11434/v1",
+    "model": "CHANGE_ME",
+    "cheapModel": "",
+    "apiKeyEnv": "FACTORY_API_KEY",
+    "timeoutMs": 120000,
+    "retries": 3,
+    "temperature": 0.2,
+    "maxOutputTokens": 4096,
+    "pricePer1kTokens": 0
+  },
+  "budgets": {
+    "maxTotalTokens": 600000,
+    "maxRetriesPerTask": 3,
+    "maxTasks": 8,
+    "taskTimeoutMs": 600000,
+    "runTimeoutMs": 3000000,
+    "commandTimeoutMs": 300000,
+    "verifyFixRounds": 2
+  },
+  "report": {
+    "url": "",
+    "intervalMs": 60000,
+    "timeoutMs": 5000,
+    "tokenEnv": "FACTORY_TEAM_TOKEN"
+  },
+  "testCommand": "",
+  "gitIdentity": {
+    "name": "factory-bot",
+    "email": "factory-bot@users.noreply.github.com"
+  },
+  "github": {
+    "apiBase": "https://api.github.com",
+    "pollMs": 30000,
+    "watch": true,
+    "includeExisting": false
+  },
+  "ask": {
+    "waitMs": 60000
+  }
+}
