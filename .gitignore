@@ -5,3 +5,7 @@ runs/
 *.log
 status-outbox.jsonl
 .drill/
+
+browser-check*.png
+.tmp/
+work/

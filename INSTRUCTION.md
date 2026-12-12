@@ -47,6 +47,11 @@ Raw trail: `factory-logs/events.jsonl`; every prompt and response: `factory-logs
 - **Crash or restart:** `node bin/run.js --resume <repo folder>` undoes the half-finished task and continues; finished work is not redone.
 - **Log any manual action:** `node bin/human.js <repo folder>/factory-logs "what and why"`; it is counted in the status reports.
 
+## 5b. Click through the app in a real browser (no download)
+`node bin/browser-check.js --url http://localhost:5173 --expect "Sign in" --click "text=Sign in" --type "#email=a@b.c" --shot shot.png`
+Uses the Chrome or Edge already installed (set `FACTORY_BROWSER` to pick one). Steps run in order; exit code 1 on any failed step
+or script error on the page, with a `browser-check-failed.png` screenshot. Code: `src/browser.js`.
+
 ## 6. Status reports
 Three message kinds are POSTed to `<FACTORY_REPORT_URL>/v1/events` with `Authorization: Bearer <FACTORY_TEAM_TOKEN>`:
 `pipeline` (the stage names) once at the start, a `heartbeat` every 60 s (stage, status = working | blocked | waiting_on_human | done, what it is doing now,

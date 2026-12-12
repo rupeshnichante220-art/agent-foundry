@@ -416,6 +416,36 @@ async function drillAsk() {
   rx.server.close();
 }
 
+async function drillBrowser() {
+  console.log('\nDRILL M - browser check with the installed Chrome/Edge: click-through, screenshot, failure exit code');
+  const { findBrowser } = await import('../src/browser.js');
+  if (!findBrowser()) return console.log('  SKIP  no Chrome or Edge on this machine');
+  const server = http.createServer((q, r) => {
+    r.writeHead(200, { 'content-type': 'text/html' });
+    r.end('<title>Demo</title><h1>Welcome</h1><input id="n"><button onclick="document.getElementById(\'o\').textContent=\'Hi \'+document.getElementById(\'n\').value">Go</button><p id="o"></p>');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const dir = path.join(DRILL, 'm-browser');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const shot = path.join(dir, 'ok.png');
+  const run = (...a) =>
+    new Promise((resolve) => {
+      const c = spawn(process.execPath, [path.join(ROOT, 'bin', 'browser-check.js'), ...a], { cwd: dir });
+      let out = '';
+      c.stdout.on('data', (x) => (out += x));
+      c.stderr.on('data', (x) => (out += x));
+      c.on('close', (code) => resolve({ status: code, stdout: out, stderr: '' }));
+    });
+  const ok = await run('--url', url, '--expect', 'Welcome', '--type', '#n=Sam', '--click', 'text=Go', '--expect', 'Hi Sam', '--shot', shot);
+  check('M', 'clicks, types and sees the result in the installed browser, exit 0', ok.status === 0, ok.stdout + ok.stderr);
+  check('M', 'screenshot written (a real PNG)', fs.existsSync(shot) && fs.readFileSync(shot).subarray(1, 4).toString() === 'PNG');
+  const bad = await run('--url', url, '--expect', 'text that is not there');
+  check('M', 'a missing text fails with exit 1 and a failure screenshot', bad.status === 1 && fs.existsSync(path.join(dir, 'browser-check-failed.png')), bad.stdout);
+  server.close();
+}
+
 async function drillBudget() {
   console.log('\nDRILL G - token budget exhausted mid-run');
   const { dir, repo, runs } = freshRepo('g-budget');
@@ -433,7 +463,7 @@ async function drillBudget() {
 
 fs.mkdirSync(DRILL, { recursive: true });
 const only = process.argv[2];
-const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk };
+const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk, M: drillBrowser };
 for (const [k, fn] of Object.entries(all)) if (!only || only.toUpperCase() === k) await fn();
 
 const failed = results.filter((r) => !r.ok);
