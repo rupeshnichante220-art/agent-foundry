@@ -36,7 +36,7 @@ Use `--repo <folder>` for a local clone, `--no-watch` to exit after finishing in
 | baseline | runs the existing tests and checks | gate `baseline` |
 | plan | tasks, assumptions, questions | `factory-logs/state.json` |
 | build | per task: code, tests, type check, standards, review, commit, push | gates and `task_done` events |
-| verify | database reset, tests, type check, build, browser tests | gate `verify` |
+| verify | database reset, tests, type check, build, then the app is started and clicked through in your installed Chrome or Edge (screenshots in `factory-logs/screenshots/`) | gates `verify`, `browser` |
 | docs | README section, `FACTORY.md`, logs committed | `FACTORY.md` |
 
 Live view: `node bin/monitor.js [repo folder]`, then open http://localhost:8787 (reads `factory-logs/status.json`; with no folder it follows the newest run under `work/` and `samples/`).
@@ -49,9 +49,13 @@ Raw trail: `factory-logs/events.jsonl`; every prompt and response: `factory-logs
 - **Crash or restart:** `node bin/run.js --resume <repo folder>` undoes the half-finished task and continues; finished work is not redone.
 - **Log any manual action:** `node bin/human.js <repo folder>/factory-logs "what and why"`; it is counted in the status reports.
 
+## 5a. How code is changed
+New files are written whole. Existing files are changed with small search/replace edits (`src/edits.js`): fast on a slow model, and it cannot drop code the model never saw. A quote that is not found, or matches twice, is sent back to the model to fix.
+
 ## 5b. Click through the app in a real browser (no download)
 `node bin/browser-check.js --url http://localhost:5173 --expect "Sign in" --click "text=Sign in" --type "#email=a@b.c" --shot shot.png`
-Uses the Chrome or Edge already installed (set `FACTORY_BROWSER` to pick one). Steps run in order; exit code 1 on any failed step
+The factory does this itself in the verify stage: it starts the app (root `dev` script, or `FACTORY_WEB_START`; page URL from the dev server output, or `FACTORY_WEB_URL`), a model plans clicks from the real page, and failures become a fix task. An app that cannot start is reported but not "fixed" with code. Switch off with `web.enabled=false` in `factory.config.json`.
+The stand-alone tool uses the Chrome or Edge already installed (set `FACTORY_BROWSER` to pick one). Steps run in order; exit code 1 on any failed step
 or script error on the page, with a `browser-check-failed.png` screenshot. Code: `src/browser.js`.
 
 ## 6. Status reports

@@ -448,6 +448,78 @@ async function drillBrowser() {
   server.close();
 }
 
+async function drillEdits() {
+  console.log('\nDRILL N - the coder edits an existing file with search/replace (bad quote is rejected and corrected)');
+  const { repo } = freshRepo('n-edits');
+  const edit = (search) => ({ path: 'src/strings.js', search, replace: "  return s.charAt(0).toUpperCase() + s.slice(1);\n}\n\n" + SLUG_OK.trimEnd() + "\n" });
+  const sc = scenario({
+    coder: { t1: [{ edits: [edit('this text is not in the file')] }, { edits: [edit("  return s.charAt(0).toUpperCase() + s.slice(1);\n}\n")] }] },
+  });
+  const mock = await startMock(sc);
+  const r = await factory(['--repo', repo, '--request', REQUEST], baseEnv(mock));
+  const st = readJson(path.join(repo, 'factory-logs', 'state.json'));
+  const src = fs.readFileSync(path.join(repo, 'src', 'strings.js'), 'utf8');
+  check('N', 'a search that is not in the file was rejected and the model was asked again', events(path.join(repo, 'factory-logs')).some((e) => e.type === 'llm_invalid_output' && /not found/.test(e.problem || '')));
+  check('N', 'the corrected edit kept the old code and added the new', /capitalize/.test(src) && /export function slugify/.test(src));
+  check('N', 'task done, tests pass, outcome success', r.code === 0 && st.outcome === 'success' && st.tasks[0].status === 'done', r.out.slice(-300));
+  mock.server.close();
+}
+
+const WEB_SERVER = `import http from 'node:http';
+const page = '<title>Orders</title><h1>Orders</h1><input id="item" placeholder="Item"><button id="add">Add order</button><ul id="list"></ul><script>document.getElementById("add").onclick=()=>{const li=document.createElement("li");li.textContent=document.getElementById("item").value;document.getElementById("list").appendChild(li)}</script>';
+const s = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(page); });
+s.listen(0, '127.0.0.1', () => console.log('Local: http://localhost:' + s.address().port));
+`;
+function webRepo(name) {
+  const dir = path.join(DRILL, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'repo', 'test'), { recursive: true });
+  const repo = path.join(dir, 'repo');
+  fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'web-demo', type: 'module', scripts: { dev: 'node server.js', test: 'node --test "test/*.test.js"' } }, null, 2));
+  fs.writeFileSync(path.join(repo, 'server.js'), WEB_SERVER);
+  fs.writeFileSync(path.join(repo, 'test', 'base.test.js'), "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('base', () => assert.ok(true));\n");
+  return repo;
+}
+const webScenario = (steps) =>
+  scenario({
+    plan: { assumptions: [], tasks: [{ title: 'Add the order form', acceptance: ['an order can be added'], files: ['server.js'] }] },
+    coder: { t1: [{ files: [{ path: 'server.js', content: WEB_SERVER + '// order form\n' }] }], fix1: [{ files: [{ path: 'server.js', content: WEB_SERVER + '// order form v2\n' }] }] },
+    tester: { t1: { files: [{ path: 'test/orders.test.js', content: "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\ntest('orders', () => assert.equal(1 + 1, 2));\n" }] } },
+    browser: [{ steps, done: true }],
+  });
+
+async function drillWeb() {
+  console.log('\nDRILL O - the factory starts the app, opens it in the installed browser, runs model-planned clicks, keeps screenshots');
+  const { findBrowser } = await import('../src/browser.js');
+  if (!findBrowser()) return console.log('  SKIP  no Chrome or Edge on this machine');
+  // pass
+  const repo = webRepo('o-web-pass');
+  const m1 = await startMock(webScenario([{ do: 'type', target: '#item', value: 'Widget' }, { do: 'click', target: '#add' }, { do: 'expect', value: 'Widget' }]));
+  const r1 = await factory(['--repo', repo, '--request', 'Add an order form to the page'], baseEnv(m1));
+  const s1 = readJson(path.join(repo, 'factory-logs', 'state.json'));
+  check('O', 'the app was started, clicked through in the browser and the browser gate passed', s1.gates.some((g) => g.gate === 'browser' && g.pass && /3 step/.test(g.detail)), JSON.stringify(s1.gates.filter((g) => g.gate === 'browser')));
+  check('O', 'screenshots were saved in factory-logs/screenshots', fs.existsSync(path.join(repo, 'factory-logs', 'screenshots', 'home.png')) && fs.existsSync(path.join(repo, 'factory-logs', 'screenshots', 'step-1.png')));
+  check('O', 'run succeeded and the dev server was stopped (no leftover process on its port)', r1.code === 0 && s1.outcome === 'success', r1.out.slice(-300));
+  m1.server.close();
+  // fail: the planned check expects text that never appears
+  const repo2 = webRepo('o-web-fail');
+  const m2 = await startMock(webScenario([{ do: 'click', target: '#add' }, { do: 'expect', value: 'text that never shows up' }]));
+  await factory(['--repo', repo2, '--request', 'Add an order form to the page'], baseEnv(m2));
+  const s2 = readJson(path.join(repo2, 'factory-logs', 'state.json'));
+  check('O', 'a failing click-through is reported as a failed browser gate', s2.gates.some((g) => g.gate === 'browser' && !g.pass && /text that never shows up/.test(g.detail)), JSON.stringify(s2.gates.filter((g) => g.gate === 'browser')));
+  check('O', 'and a fix task was attempted from it', s2.tasks.some((t) => t.id === 'fix1'));
+  m2.server.close();
+  // environment failure: the dev command never serves a page -> reported, but no pointless code-fix task
+  const repo3 = webRepo('o-web-dead');
+  fs.writeFileSync(path.join(repo3, 'server.js'), "console.log('crashed on purpose'); process.exit(1);\n");
+  const pkg3 = readJson(path.join(repo3, 'package.json'));
+  const m3 = await startMock(scenario({ buggyFirst: false, plan: { assumptions: [], tasks: [{ title: 'Add a note', acceptance: ['a note'], files: ['notes.js'] }] }, coder: { t1: [{ files: [{ path: 'notes.js', content: 'export const note = 1;\n' }] }] }, tester: { t1: { files: [] } } }));
+  const r3 = await factory(['--repo', repo3, '--request', 'Add a note'], baseEnv(m3, { FACTORY_WEB_START: 'node server.js' }));
+  const s3 = readJson(path.join(repo3, 'factory-logs', 'state.json'));
+  check('O', 'an app that cannot start is reported but does not trigger code-fix tasks', s3.gates.some((g) => g.gate === 'browser' && !g.pass && /did not start/.test(g.detail)) && !s3.tasks.some((t) => t.id.startsWith('fix')), JSON.stringify(s3.gates.filter((g) => g.gate === 'browser')) + pkg3.name);
+  m3.server.close();
+}
+
 async function drillBudget() {
   console.log('\nDRILL G - token budget exhausted mid-run');
   const { dir, repo, runs } = freshRepo('g-budget');
@@ -465,7 +537,7 @@ async function drillBudget() {
 
 fs.mkdirSync(DRILL, { recursive: true });
 const only = process.argv[2];
-const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk, M: drillBrowser };
+const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk, M: drillBrowser, N: drillEdits, O: drillWeb };
 for (const [k, fn] of Object.entries(all)) if (!only || only.toUpperCase() === k) await fn();
 
 const failed = results.filter((r) => !r.ok);

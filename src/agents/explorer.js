@@ -39,5 +39,5 @@ export async function explore({ repo, config, llm, log }) {
     if (e instanceof FatalError) throw e;
     log.event('explorer_llm_fallback', { error: e.message });
   }
-  return { stack: det.stack, pm: det.pm || '', frameworks: det.frameworks || [], checks: det.checks || {}, envCmds: det.envCmds || [], dbCmds: det.dbCmds || [], sunsetRules: (det.frameworks || []).includes('sunset-ui') ? sunsetAgentRules(repo) : '', testCmd, setupCmd: det.setupCmd, files, summary, conventions, testSample };
+  return { stack: det.stack, pm: det.pm || '', frameworks: det.frameworks || [], checks: det.checks || {}, envCmds: det.envCmds || [], dbCmds: det.dbCmds || [], web: det.web || { startCmd: '' }, sunsetRules: (det.frameworks || []).includes('sunset-ui') ? sunsetAgentRules(repo) : '', testCmd, setupCmd: det.setupCmd, files, summary, conventions, testSample };
 }

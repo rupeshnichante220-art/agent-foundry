@@ -5,7 +5,7 @@ export const isTestFile = (f) => TEST_RE.test(f) || /[a-z]Tests?\//.test(f) || /
 
 // Pick the files an agent should see: ones the task names, ones whose path
 // matches words in the task title, and a couple of tests for style. Capped.
-export function relevantFiles(ws, files, task, { maxChars = 30000, extra = [] } = {}) {
+export function relevantFiles(ws, files, task, { maxChars = 60000, extra = [], perFile = 20000 } = {}) {
   const picked = new Set();
   for (const f of [...(task.files || []), ...extra]) if (ws.read(f) !== null) picked.add(f);
   const words = (task.title + ' ' + (task.acceptance || []).join(' '))
@@ -27,10 +27,10 @@ export function relevantFiles(ws, files, task, { maxChars = 30000, extra = [] } 
   for (const f of picked) {
     const c = ws.read(f);
     if (c === null) continue;
-    const t = trunc(c, 8000);
+    const t = trunc(c, perFile);
     if (used + t.length > maxChars) break;
     used += t.length;
-    out.push({ path: f, content: t });
+    out.push({ path: f, content: t, truncated: t.length < c.length });
   }
   return out;
 }

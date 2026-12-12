@@ -26,10 +26,11 @@ build loop, per task: code -> tests -> type check -> standards -> independent re
 |---|---|---|
 | Explorer | `src/agents/explorer.js` | stack, commands, layout, summary; before anything is planned |
 | Planner | `src/agents/planner.js` | tasks with acceptance criteria, assumptions, questions |
-| Coder | `src/agents/coder.js` | one task as full-file edits |
+| Coder | `src/agents/coder.js` | one task: new files whole, existing files by search/replace edits (`src/edits.js`) |
 | Tester | `src/agents/tester.js` | tests in the project's own framework |
 | Standards | `src/agents/standards.js` | hard rules without a model, then model review against `standards/checklist.md` |
 | Reviewer | `src/agents/reviewer.js` | second, independent check of the diff before every push |
+| Browser Tester | `src/webcheck.js` | starts the app, plans and runs click-through steps in the installed Chrome or Edge, keeps screenshots |
 
 Verdicts on tests, type check and build come from running the real commands, never from a model.
 

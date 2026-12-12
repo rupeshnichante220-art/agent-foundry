@@ -155,3 +155,36 @@ test('planner filler: padding tasks are recognised, real work is not', () => {
   for (const r of ['Implement slugify function in src/strings.js', 'Add POST /orders endpoint', 'Build the orders page', 'Add test runner configuration for the web app'])
     assert.ok(!isFiller(r), r);
 });
+
+// ---- search/replace edits
+import { resolveChanges, applyEdit } from '../../src/edits.js';
+const fakeWs = (files) => ({ read: (p) => (p in files ? files[p] : null) });
+test('edits: a unique search is replaced and untouched code is preserved', () => {
+  const ws = fakeWs({ 'a.js': 'one\ntwo\nthree\n' });
+  const r = resolveChanges(ws, { edits: [{ path: 'a.js', search: 'two\n', replace: 'two\n2.5\n' }] });
+  assert.equal(r.files[0].content, 'one\ntwo\n2.5\nthree\n');
+});
+test('edits: not found, ambiguous, missing file and no-op are all rejected with a fixable message', () => {
+  const ws = fakeWs({ 'a.js': 'x\nx\ny\n' });
+  assert.match(resolveChanges(ws, { edits: [{ path: 'a.js', search: 'nope', replace: 'z' }] }).error, /not found/);
+  assert.match(resolveChanges(ws, { edits: [{ path: 'a.js', search: 'x', replace: 'z' }] }).error, /matches 2 places/);
+  assert.match(resolveChanges(ws, { edits: [{ path: 'b.js', search: 'x', replace: 'z' }] }).error, /does not exist/);
+  assert.match(resolveChanges(ws, { edits: [{ path: 'a.js', search: 'y', replace: 'y' }] }).error, /changes nothing/);
+  assert.match(resolveChanges(ws, { edits: [{ path: 'a.js', search: '', replace: 'y' }] }).error, /non-empty/);
+});
+test('edits: several edits apply in order; new files and edits mix', () => {
+  const ws = fakeWs({ 'a.js': 'A\nB\n' });
+  const r = resolveChanges(ws, { files: [{ path: 'n.js', content: 'new' }], edits: [{ path: 'a.js', search: 'A', replace: 'A1' }, { path: 'a.js', search: 'A1\nB', replace: 'A1\nB1' }] });
+  assert.deepEqual(r.files.map((f) => f.path).sort(), ['a.js', 'n.js']);
+  assert.equal(r.files.find((f) => f.path === 'a.js').content, 'A1\nB1\n');
+});
+test('edits: CRLF files are edited with LF quotes, and line endings are kept', () => {
+  const r = applyEdit('a\r\nb\r\nc\r\n', { search: 'b\nc', replace: 'b\nX\nc' });
+  assert.equal(r.content, 'a\r\nb\r\nX\r\nc\r\n');
+});
+test('edits: a large file the model saw only partly cannot be rewritten whole', () => {
+  const ws = fakeWs({ 'big.js': 'x'.repeat(10) });
+  const r = resolveChanges(ws, { files: [{ path: 'big.js', content: 'short' }] }, { truncated: new Set(['big.js']) });
+  assert.match(r.error, /only saw partly/);
+  assert.ok(resolveChanges(ws, { files: [{ path: 'new.js', content: 's' }] }, { truncated: new Set(['big.js']) }).files);
+});

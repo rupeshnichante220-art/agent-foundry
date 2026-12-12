@@ -27,6 +27,11 @@
     "timeoutMs": 5000,
     "tokenEnv": "FACTORY_TEAM_TOKEN"
   },
+  "web": {
+    "enabled": true,
+    "startTimeoutMs": 120000,
+    "rounds": 3
+  },
   "testCommand": "",
   "gitIdentity": {
     "name": "factory-bot",

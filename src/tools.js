@@ -51,6 +51,31 @@ export function run(cmd, cwd, timeoutMs = 300000, env = {}) {
   });
 }
 
+// Start a long-running process (a dev server). stop() kills the whole tree; output() is what it printed so far.
+export function startBackground(cmd, cwd, env = {}) {
+  let out = '';
+  const child = spawn(cmd, { cwd, shell: true, windowsHide: true, detached: process.platform !== 'win32', env: { ...process.env, BROWSER: 'none', ...env } });
+  const cap = (d) => {
+    out += d.toString();
+    if (out.length > 200000) out = out.slice(-100000);
+  };
+  child.stdout.on('data', cap);
+  child.stderr.on('data', cap);
+  child.on('error', (e) => (out += String(e)));
+  let exited = false;
+  child.on('close', () => (exited = true));
+  return {
+    output: () => stripAnsi(out),
+    exited: () => exited,
+    stop: () => {
+      try {
+        if (process.platform === 'win32') killTree(child.pid);
+        else process.kill(-child.pid, 'SIGKILL');
+      } catch {}
+    },
+  };
+}
+
 // Pull pass/fail counts out of common test runners' output. Sums across several
 // runs in one output (e.g. frontend + backend test commands chained together).
 export function parseTests(out, code = 0) {
@@ -196,7 +221,9 @@ function detectNode(repo) {
     if (tc) checks.typecheck = `npm run ${tc}`;
     if (root?.scripts?.build) checks.build = 'npm run build';
   }
-  return { stack: 'node', pm, testCmd, setupCmd, frameworks, checks, envCmds, dbCmds };
+  // how to start the app for a browser check: a root "dev" script, or every package's "dev" in parallel
+  const web = { startCmd: root?.scripts?.dev ? (pm === 'npm' ? 'npm run dev' : `${pm} run dev`) : pm === 'pnpm' && anyScript('dev') ? 'pnpm -r --parallel --if-present run dev' : '' };
+  return { stack: 'node', pm, testCmd, setupCmd, frameworks, checks, envCmds, dbCmds, web };
 }
 
 export function detectStack(repo) {

@@ -12,6 +12,7 @@ import { writeTests } from './agents/tester.js';
 import { checkStandards } from './agents/standards.js';
 import { reviewDiff } from './agents/reviewer.js';
 import { readmeSection, factoryMd } from './docs.js';
+import { webCheck } from './webcheck.js';
 import * as gh from './github.js';
 
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -207,10 +208,11 @@ export async function runFactory(opts) {
       setNow(`Writing code for ${task.id} (attempt ${attempt})`);
       const impl = await code({ llm, ws, codebase: state.codebase, request: state.request, task, feedback });
       const written = writeFiles(impl.files);
-      if (!written.length) {
+      if (!written.length && impl.files.length) {
         feedback = 'None of your file paths were accepted (paths must be relative and inside the repo).';
         continue;
       }
+      if (!impl.files.length) log.event('coder_no_change', { task: task.id, attempt }); // unchanged retry: re-run the gates on the current files
       if (!testsWritten) {
         setNow(`Writing tests for ${task.id}`);
         try {
@@ -414,10 +416,18 @@ export async function runFactory(opts) {
         if (r.code !== 0 && was === 0) problems.push(`${name} fails ("${state.codebase.checks[name]}"):\n${trunc(r.out, 3000)}`);
         gate(name, r.code === 0 || was !== 0, `final exit ${r.code}${was !== 0 ? ' (was already failing at baseline)' : ''}`);
       }
+      // the app itself, in a real browser: only when everything else is green and something was built
+      const built = state.tasks.filter((t) => t.status === 'done' && !t.id.startsWith('fix'));
+      if (!problems.length && built.length) {
+        setNow('Checking the app in a browser');
+        const w = await webCheck({ repo, codebase: state.codebase, config, llm, log, request: state.request, doneTasks: built, outDir: path.join(runDir, 'screenshots'), rounds: round ? 1 : undefined });
+        gate('browser', w.ok, w.ran ? `${w.steps.length} step(s) ok${w.ok ? '' : '; ' + w.problems[0].split('\n')[0]}${w.shots.length ? '; screenshots in factory-logs/screenshots' : ''}` : `skipped: ${w.skipped}`);
+        if (!w.startFailed) problems.push(...w.problems);
+      }
       gate('verify', problems.length === 0, problems.length ? problems.map((p) => p.split('\n')[0]).join('; ') : `${cur.passed} passing (baseline ${base.passed})`);
       ok = problems.length === 0;
       if (ok || round >= (b.verifyFixRounds ?? 2)) break;
-      const fix = { id: `fix${round + 1}`, title: 'Fix failing verification', acceptance: ['all tests, the type check and the build pass'], files: [], status: 'pending', attempts: 0 };
+      const fix = { id: `fix${round + 1}`, title: 'Fix failing verification', acceptance: ['all tests, the type check, the build and the browser check pass'], files: [], status: 'pending', attempts: 0 };
       state.tasks.push(fix);
       await executeTask(fix, problems.join('\n\n'), true);
     }

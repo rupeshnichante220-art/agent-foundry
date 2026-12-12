@@ -41,6 +41,7 @@ export class Browser {
     this.id = 0;
     this.waiting = new Map();
     this.consoleErrors = [];
+    this.exceptions = [];
     this.loaded = null;
   }
 
@@ -80,7 +81,11 @@ export class Browser {
         this.waiting.delete(m.id);
         m.error ? rej(new Error(m.error.message)) : res(m.result);
       } else if (m.method === 'Page.loadEventFired') this.loaded?.();
-      else if (m.method === 'Runtime.exceptionThrown') this.consoleErrors.push(m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text || 'exception');
+      else if (m.method === 'Runtime.exceptionThrown') {
+        const msg = m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text || 'exception';
+        this.exceptions.push(msg);
+        this.consoleErrors.push(msg);
+      }
       else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') this.consoleErrors.push(m.params.args.map((a) => a.value ?? a.description ?? '').join(' '));
     };
     await this.send('Page.enable');
@@ -148,6 +153,19 @@ export class Browser {
     fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
     fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
     return file;
+  }
+
+  // What a model needs to plan clicks: the visible text and the controls with ways to select them.
+  async snapshot() {
+    return this.eval(`(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+      const sel = (e) => e.id ? '#' + CSS.escape(e.id) : e.getAttribute('name') ? e.tagName.toLowerCase() + '[name=' + JSON.stringify(e.getAttribute('name')) + ']' : e.getAttribute('data-testid') ? '[data-testid=' + JSON.stringify(e.getAttribute('data-testid')) + ']' : e.getAttribute('placeholder') ? e.tagName.toLowerCase() + '[placeholder=' + JSON.stringify(e.getAttribute('placeholder')) + ']' : e.getAttribute('aria-label') ? e.tagName.toLowerCase() + '[aria-label=' + JSON.stringify(e.getAttribute('aria-label')) + ']' : null;
+      const controls = [...document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=tab],[role=menuitem],[role=link]')].filter(vis).slice(0, 60).map((e) => {
+        const text = (e.innerText || e.value || '').trim().slice(0, 50);
+        return { tag: e.tagName.toLowerCase(), type: e.getAttribute('type') || undefined, text, selector: sel(e) || (text ? 'text=' + text : null), href: e.getAttribute('href') || undefined, placeholder: e.getAttribute('placeholder') || undefined };
+      }).filter((c) => c.selector);
+      return { url: location.href, title: document.title, text: (document.body ? document.body.innerText : '').slice(0, 2500), controls };
+    })()`);
   }
 
   async close() {

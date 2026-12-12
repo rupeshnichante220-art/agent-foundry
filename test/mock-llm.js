@@ -38,7 +38,10 @@ export function startMock(scenario, { port = 0 } = {}) {
           const seq = scenario.coder[taskId] || [];
           out = seq[Math.min(n, seq.length - 1)];
         } else if (role === 'tester') out = scenario.tester?.[taskId] || { files: [], notes: 'none' };
-        else if (role === 'reviewer') {
+        else if (role === 'browser') {
+          const s = scenario.browser || [{ steps: [], done: true }];
+          out = s[Math.min(n, s.length - 1)];
+        } else if (role === 'reviewer') {
           const s = scenario.reviewer?.[taskId];
           out = s ? s[Math.min(n, s.length - 1)] : { approve: true, issues: [] };
         } else if (role === 'docs') out = { section: '## New feature\n\nAdded by the factory.' };
