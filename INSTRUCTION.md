@@ -3,6 +3,7 @@
 ## 1. What you need
 - Node 22+, Git. For full-stack repos also pnpm 10 (or the repo's package manager) and Docker (for databases).
   For browser tests: `npx playwright install chromium`.
+- Behind a company proxy that re-signs HTTPS ("self-signed certificate in certificate chain" from npm, pnpm or Playwright): set `NODE_OPTIONS=--use-system-ca` first so Node trusts the Windows certificate store.
 - An OpenAI-compatible model endpoint (URL + key) serving a free or open-weight model.
 - A GitHub token (or SSH access) that can clone and push to the target repository.
 - If the target repo uses a private package registry, that registry's token must already be in your home-folder `.npmrc`.

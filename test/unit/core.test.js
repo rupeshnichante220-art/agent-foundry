@@ -147,3 +147,11 @@ test('sunsetAgentRules reads the rules shipped inside the UI package', () => {
   assert.match(sunsetAgentRules(d), /no className/);
   assert.equal(sunsetAgentRules(tmpRepo({ 'package.json': {} })), '');
 });
+
+import { isFiller } from '../../src/agents/planner.js';
+test('planner filler: padding tasks are recognised, real work is not', () => {
+  for (const f of ['Run npm test to verify all tests pass', 'Add unit tests for slugify in test/strings.test.js', 'Update README.md to document the new function', 'Verify the build passes'])
+    assert.ok(isFiller(f), f);
+  for (const r of ['Implement slugify function in src/strings.js', 'Add POST /orders endpoint', 'Build the orders page', 'Add test runner configuration for the web app'])
+    assert.ok(!isFiller(r), r);
+});

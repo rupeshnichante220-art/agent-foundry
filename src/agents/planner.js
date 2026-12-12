@@ -4,14 +4,23 @@ import { FatalError } from '../llm.js';
 // testable tasks. Records assumptions instead of silently guessing.
 // Handoff -> { assumptions:[], tasks:[{id,title,acceptance:[],files:[]}] }
 const SYSTEM = `You are the Planner of an autonomous software factory.
-Split the request into 1-6 SMALL tasks that can each be implemented and verified independently, in dependency order.
+Split the request into the FEWEST tasks that work (usually 1-4), each implemented and verified independently, in dependency order. Every model call is slow and costly, so do not pad the plan.
+Each task produces code AND its own tests: a separate Tester agent writes the tests inside every task. So NEVER add a task for "write/add tests", "run the tests", "verify" or "update the README/docs": the factory runs the tests and writes the docs itself.
+A full-stack feature is normally one backend task and one frontend task.
 Every task needs concrete, testable acceptance criteria. Do not invent requirements; if something is ambiguous, state your assumption in "assumptions".
 If the request is unclear in a way that changes what you would build, add it to "questions" with the assumption you will make if nobody answers. Do not ask about trivia.
 Reply with ONLY JSON:
 {"assumptions":["..."],"questions":[{"question":"...","assumption":"what you will do if unanswered"}],"tasks":[{"title":"...","acceptance":["observable behaviour 1","..."],"files":["likely/path.ext"]}]}`;
 
+// Weak models pad plans. These are never real work for the Coder: the Tester writes tests inside each task,
+// the factory runs the tests itself, and the docs stage writes the README. Dropped only if real tasks remain.
+const FILLER = /^\s*(run|execute|verify|check|confirm|ensure|validate)\b.*|^\s*(add|write|create|implement|update)\b.*\b(unit |integration )?tests?\b(?!.*\b(framework|runner|config))|^\s*(update|add|write)\b.*\b(readme|documentation|docs)\b/i;
+export const isFiller = (title) => FILLER.test(String(title));
+
 function normalise(o, max, prefix) {
-  const tasks = (o.tasks || []).slice(0, max).map((t, i) => ({
+  const raw = (o.tasks || []).filter((t) => t && typeof t.title === 'string');
+  const real = raw.filter((t) => !isFiller(t.title));
+  const tasks = (real.length ? real : raw).slice(0, max).map((t, i) => ({
     id: `${prefix}${i + 1}`,
     title: String(t.title).slice(0, 200),
     acceptance: Array.isArray(t.acceptance) ? t.acceptance.map(String) : [],

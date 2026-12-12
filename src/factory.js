@@ -317,7 +317,9 @@ export async function runFactory(opts) {
   }
   let lastPoll = 0;
   async function pollIssues(force = false) {
-    if (!remote?.github || (!force && Date.now() - lastPoll < config.github.pollMs)) return 0;
+    // GitHub allows only 60 API calls an hour without a token: poll slower rather than get blocked
+    const every = token || !/api\.github\.com/.test(config.github.apiBase) ? config.github.pollMs : Math.max(config.github.pollMs, 90000);
+    if (!remote?.github || (!force && Date.now() - lastPoll < every)) return 0;
     lastPoll = Date.now();
     let issues;
     try {
