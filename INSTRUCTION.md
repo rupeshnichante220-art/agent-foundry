@@ -60,3 +60,5 @@ tests passed/failed, human interventions, token usage by model) and `done` at th
 
 ## 7. Check your setup before a real job
 `npm test && npm run drill && npm run scan`
+
+Full demo on a throwaway copy of the sample (Windows, any tab): `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1`
