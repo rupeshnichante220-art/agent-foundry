@@ -14,6 +14,7 @@ export function loadConfig(file) {
   if (e.FACTORY_BASE_URL) c.llm.baseUrl = e.FACTORY_BASE_URL;
   if (e.FACTORY_MODEL) c.llm.model = e.FACTORY_MODEL;
   if (e.FACTORY_CHEAP_MODEL) c.llm.cheapModel = e.FACTORY_CHEAP_MODEL;
+  if (e.FACTORY_SERVER_ERROR_WAIT_MS) c.llm.serverErrorWaitMs = Number(e.FACTORY_SERVER_ERROR_WAIT_MS);
   if (e.FACTORY_REPORT_URL) c.report.url = e.FACTORY_REPORT_URL;
   if (e.FACTORY_REPORT_INTERVAL_MS) c.report.intervalMs = Number(e.FACTORY_REPORT_INTERVAL_MS);
   if (e.FACTORY_TEST_COMMAND) c.testCommand = e.FACTORY_TEST_COMMAND;

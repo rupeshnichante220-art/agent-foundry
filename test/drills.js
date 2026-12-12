@@ -98,6 +98,7 @@ const baseEnv = (mock, extra = {}) => ({
   FACTORY_BASE_URL: mock.url,
   FACTORY_MODEL: 'mock-open-model',
   FACTORY_REPORT_INTERVAL_MS: '300',
+  FACTORY_SERVER_ERROR_WAIT_MS: '50',
   ...extra,
 });
 const runDirOf = (runs) => path.join(runs, fs.readdirSync(runs).find((d) => d.startsWith('run-')));

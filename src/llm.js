@@ -107,7 +107,9 @@ export class LLM {
         lastErr = e;
         this.log.event('llm_error', { role, attempt, error: e.message });
         if (e.fatal || attempt > this.cfg.retries) break;
-        await sleep(e.waitMs || Math.min(8000, 500 * 2 ** (attempt - 1)));
+        // a shared GPU that is restarting or busy (502/503/504) needs 10-20 s, not half a second
+        const gpuWait = /HTTP 50[234]/.test(e.message) ? (this.cfg.serverErrorWaitMs ?? 15000) : 0;
+        await sleep(e.waitMs || gpuWait || Math.min(8000, 500 * 2 ** (attempt - 1)));
       }
     }
     throw new Error(`LLM call failed for ${role}: ${lastErr?.message}`);
