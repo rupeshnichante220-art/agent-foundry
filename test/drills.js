@@ -215,7 +215,7 @@ async function drillBlocked() {
   const r = await factory(['--repo', repo, '--request', REQUEST], baseEnv(mock));
   const runDir = path.join(repo, 'factory-logs');
   const st = readJson(path.join(runDir, 'state.json'));
-  check('F', 'task blocked after exactly 3 attempts', st.tasks[0].status === 'blocked' && st.tasks[0].attempts === 3, JSON.stringify(st.tasks[0]).slice(0, 200));
+  check('F', 'task blocked after exactly 5 attempts (the configured limit)', st.tasks[0].status === 'blocked' && st.tasks[0].attempts === 5, JSON.stringify(st.tasks[0]).slice(0, 200));
   check('F', 'outcome failed, exit code non-zero', st.outcome === 'failed' && r.code !== 0);
   const dirty = spawnSync('git', ['status', '--porcelain', '--', '.', ':!factory-logs'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   check('F', 'working tree rolled back clean (no half-written code left)', dirty === '', dirty);

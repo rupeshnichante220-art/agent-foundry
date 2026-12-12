@@ -4,7 +4,7 @@ import { loadConfig, ROOT } from './config.js';
 import { Logger } from './log.js';
 import { LLM, FatalError } from './llm.js';
 import { Reporter } from './report.js';
-import { git, run, parseTests, Workspace, trunc, detectStack } from './tools.js';
+import { git, run, parseTests, Workspace, trunc, detectStack, failureDigest } from './tools.js';
 import { explore } from './agents/explorer.js';
 import { plan } from './agents/planner.js';
 import { code } from './agents/coder.js';
@@ -228,7 +228,7 @@ export async function runFactory(opts) {
       setNow(`Running tests for ${task.id}`);
       const res = await runTests();
       if (res.code !== 0) {
-        feedback = `The test command "${state.codebase.testCmd}" failed (exit ${res.code}${res.timedOut ? ', TIMED OUT' : ''}). Output tail:\n${trunc(res.out, 3500)}`;
+        feedback = `The test command "${state.codebase.testCmd}" failed (exit ${res.code}${res.timedOut ? ', TIMED OUT' : ''}). What failed:\n${failureDigest(res.out, 6000)}`;
         gate('tests', false, `exit ${res.code}`, task.id);
         continue;
       }
@@ -410,7 +410,7 @@ export async function runFactory(opts) {
       const cur = res.parsed;
       const testsOk = res.code === 0 || (cur.failed <= base.failed && cur.passed >= base.passed);
       const problems = [];
-      if (!testsOk) problems.push(`Tests fail ("${state.codebase.testCmd}"):\n${trunc(res.out, 3000)}`);
+      if (!testsOk) problems.push(`Tests fail ("${state.codebase.testCmd}"):\n${failureDigest(res.out, 4000)}`);
       for (const name of ['typecheck', 'build']) {
         const r = await runCheck(name);
         if (!r) continue;

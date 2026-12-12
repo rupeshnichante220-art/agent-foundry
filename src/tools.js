@@ -9,6 +9,23 @@ export function trunc(s, n = 4000) {
 
 const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
 
+// Long test output buries the reason a test failed (a seed log, a progress list, then a clipped tail).
+// Keep the lines that explain failures (FAIL/×/Error/expected/received/stack frames) with a little context, drop the noise.
+export function failureDigest(out, max = 6000) {
+  const lines = String(out || '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').map((l) => l.replace(/^\S+ test:\s?/, ''));
+  const keep = new Set();
+  lines.forEach((l, i) => {
+    if (/\b(FAIL|AssertionError|TypeError|ReferenceError|SyntaxError|Error:|expected|Expected|Received|✗|×|❯ .*:\d+:\d+|Cannot find|is not a function|ECONN|ERR_)/.test(l)) {
+      for (let k = Math.max(0, i - 1); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k);
+    }
+  });
+  const picked = [...keep].sort((a, b) => a - b).map((i) => lines[i]).filter((l) => l.trim());
+  const tail = lines.slice(-12).filter((l) => l.trim()).join('\n');
+  let text = picked.length ? picked.join('\n') + '\n--- end of output ---\n' + tail : lines.join('\n');
+  if (text.length > max) text = text.slice(0, max - 800) + '\n...[cut]...\n' + text.slice(-700);
+  return text;
+}
+
 export function git(repo, ...args) {
   const r = spawnSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true });
   return { code: r.status ?? 1, stdout: r.stdout || '', out: (r.stdout || '') + (r.stderr || '') };

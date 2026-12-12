@@ -237,3 +237,13 @@ test('FACTORY_UI_KIT=none rejects new Sunset UI imports and leaves other code al
   assert.equal(deterministicChecks(bad, { noSunset: true })[0].rule, 'ui/no-sunset-ui');
   assert.equal(deterministicChecks(ok, { noSunset: true }).length, 0);
 });
+
+test('failureDigest keeps the lines that explain a failure and drops the noise', async () => {
+  const { failureDigest } = await import('../../src/tools.js');
+  const noise = Array.from({ length: 80 }, (_, i) => `apps/api test:   seeded row ${i}`).join('\n');
+  const out = `${noise}\napps/api test:  FAIL  test/a.test.ts > plan > works\napps/api test: AssertionError: expected 500 to be 200 // Object.is equality\napps/api test:  ❯ test/a.test.ts:153:28\n${noise}\n ELIFECYCLE  Test failed.`;
+  const d = failureDigest(out, 2000);
+  assert.match(d, /expected 500 to be 200/);
+  assert.match(d, /test\/a\.test\.ts:153:28/);
+  assert.ok(d.length < 1500, 'noise removed');
+});

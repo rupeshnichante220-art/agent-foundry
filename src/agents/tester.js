@@ -7,7 +7,7 @@ import { resolveChanges } from '../edits.js';
 // Handoff -> { files:[{path,content}], notes }
 const SYSTEM = `You are the Tester of an autonomous software factory. Write automated tests for ONE task.
 Reply with ONLY JSON: {"files":[{"path":"relative/path","content":"FULL content of a NEW test file"}],"edits":[{"path":"existing/test/file","search":"exact existing text","replace":"new text"}],"notes":"one line"}
-Rules: use the project's EXISTING test framework and file naming conventions (copy the style of the sample test); cover every acceptance criterion plus at least one edge case and one invalid-input case; tests must be deterministic and must not call the network; prefer a NEW test file next to the existing ones; to add tests to an EXISTING test file use "edits" (search copied exactly, matching once; keep all existing tests); a new file is COMPLETE content; never modify source files.`;
+Rules: when asserting an HTTP status, pass the response body as the assertion message (for example expect(res.statusCode, res.body).toBe(200)) so a failure shows the real error; use the project's EXISTING test framework and file naming conventions (copy the style of the sample test); cover every acceptance criterion plus at least one edge case and one invalid-input case; tests must be deterministic and must not call the network; prefer a NEW test file next to the existing ones; to add tests to an EXISTING test file use "edits" (search copied exactly, matching once; keep all existing tests); a new file is COMPLETE content; never modify source files.`;
 
 export async function writeTests({ llm, ws, codebase, task, written }) {
   const sample = codebase.testSample ? ws.read(codebase.testSample) : null;

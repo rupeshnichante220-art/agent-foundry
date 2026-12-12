@@ -14,7 +14,7 @@
   },
   "budgets": {
     "maxTotalTokens": 1500000,
-    "maxRetriesPerTask": 3,
+    "maxRetriesPerTask": 5,
     "maxTasks": 8,
     "taskTimeoutMs": 1800000,
     "runTimeoutMs": 10800000,
