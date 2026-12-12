@@ -514,6 +514,13 @@ export async function runFactory(opts) {
       setNow('Installing dependencies and starting the database');
       const det = detectStack(repo);
       const cmds = process.env.FACTORY_ENV_SETUP ? process.env.FACTORY_ENV_SETUP.split(';;').map((s) => s.trim()).filter(Boolean) : [det.setupCmd, ...(det.envCmds || [])].filter(Boolean);
+      // A repo that ships .env.example but git-ignores .env needs the copy before its database and dev commands work.
+      // Only done when .env is ignored, so the copy can never be committed.
+      const envEx = path.join(repo, '.env.example'), envFile = path.join(repo, '.env');
+      if (fs.existsSync(envEx) && !fs.existsSync(envFile) && git(repo, 'check-ignore', '-q', '.env').code === 0) {
+        fs.copyFileSync(envEx, envFile);
+        log.event('setup', { cmd: 'cp .env.example .env', code: 0 });
+      }
       for (const cmd of cmds) {
         const s = await run(cmd, repo, b.commandTimeoutMs * 2);
         log.event('setup', { cmd, code: s.code });
