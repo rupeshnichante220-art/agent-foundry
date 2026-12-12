@@ -1,5 +1,25 @@
 # INSTRUCTION: run the factory, start a job, follow it
 
+## 0. Quick run: start the factory on a repository (Windows)
+1. **One-time setup**
+   - Install Node 22+, Git, pnpm 10 (`npm i -g pnpm@10`), and Docker Desktop (start it) if the repo has a database.
+   - If the repo uses a private package registry, put its token in `~\.npmrc` as one line, `//<registry-host>/:_authToken=<token>` (token only, not the whole line twice).
+     Check it: `npm view <private-package>@<version> --registry=https://<registry-host>/` must print the version, not a 401.
+   - Git must be able to push to the target repo (signed in via Git Credential Manager, or set `FACTORY_GITHUB_TOKEN`).
+2. **Write the problem statement** to `problem.md` in this folder (it is git-ignored on purpose).
+3. **Start** (prompts for the model token and the status-server token, hidden, nothing is written to disk):
+   ```
+   powershell -ExecutionPolicy Bypass -File scripts\run-real.ps1
+   ```
+   It sets `NODE_OPTIONS=--use-system-ca`, `FACTORY_UI_KIT=none`, the model URL and name, then runs
+   `node bin/run.js --repo-url <target repo url> --request-file problem.md`. Another target: `-RepoUrl <url>`.
+4. **Follow it:** `node bin/monitor.js` and open http://localhost:8787, or read `factory-logs/events.jsonl` in the newest `work/<repo>-<time>` folder.
+5. **Questions:** answer with `node bin/answer.js <that folder> N "answer"`, or wait 60 s and it decides and records why.
+6. **If it stops:** `node bin/run.js --resume <that folder>`. If the process dies during `pnpm install` or `bin/run.js` vanishes, see section 8 (security software).
+7. **Hands off while it runs:** nobody edits the target repo. The factory commits as `factory-bot` and pushes to the default branch.
+
+What the factory does with the repo's own documents: it reads `README.md` and everything under `docs/` first and treats them as authoritative (business rules, formulas, data model, API); planner, coder and tester all receive them.
+
 ## 1. What you need
 - Node 22+ (the built-in WebSocket is used by the browser check), Git. For full-stack repos also pnpm 10 (or the repo's package manager) and Docker (for databases).
   The built-in browser check uses the Chrome or Edge you already have; only a repo's own Playwright tests need `npx playwright install chromium`.
@@ -16,9 +36,9 @@ FACTORY_API_KEY      model key
 FACTORY_GITHUB_TOKEN token for clone / push / issues (omit to use SSH or a signed-in git)
 FACTORY_REPORT_URL   status server (optional)     FACTORY_TEAM_TOKEN  its bearer token
 ```
-`FACTORY_UI_KIT=none` forbids the Sunset UI package in new code: the coder is told to use plain React and the app's own components, and the standards gate rejects any added import from `sunset-ui`. (The package must still be installable if the existing app already depends on it.)
+`FACTORY_UI_KIT=none` (set by run-real.ps1) forbids the Sunset UI package in new code: the coder is told to use plain React and the app's own components, and the standards gate rejects any added import from `sunset-ui`. (The package must still be installable if the existing app already depends on it.)
 Optional: `FACTORY_TEST_COMMAND`, `FACTORY_ENV_SETUP` (commands separated by `;;`), `FACTORY_ISSUE_POLL_MS`, `FACTORY_ASK_WAIT_MS`.
-Tuned for a shared model at ~12-15 tokens/s: a model call may take up to 10 minutes, a 502/503 waits 15 s before retrying, and the factory runs ONE agent at a time (the host asks teams not to run many in parallel). Keep prompts focused: the server caches the start of a prompt, so the factory keeps its system prompts stable.
+Tuned for a shared model (about 15-35 tokens/s): replies are limited to 10000 tokens (`llm.maxOutputTokens`); a reply that is cut off is retried with an instruction to answer shorter, and the planner keeps each task small enough for one reply. A model call may take up to 10 minutes, a 502/503 waits 15 s before retrying, and the factory runs ONE agent at a time (the host asks teams not to run many in parallel). Keep prompts focused: the server caches the start of a prompt, so the factory keeps its system prompts stable.
 Budgets and the git identity live in `factory.config.json`.
 
 ## 3. Start a job
