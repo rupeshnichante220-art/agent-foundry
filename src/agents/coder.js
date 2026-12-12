@@ -22,6 +22,7 @@ export async function code({ llm, ws, codebase, request, task, feedback }) {
     `TASK: ${task.title}`,
     `ACCEPTANCE CRITERIA:\n${task.acceptance.map((a) => `- ${a}`).join('\n') || '- (none given)'}`,
     `STACK: ${codebase.stack}\nCODEBASE: ${codebase.summary}\nCONVENTIONS: ${codebase.conventions.join('; ') || '(none)'}`,
+    codebase.docs ? `PROJECT DOCUMENTATION (authoritative; follow its rules, formulas and data model exactly):\n${codebase.docs.slice(0, 20000)}` : '',
     stackHints(codebase) ? `STACK NOTES:\n${stackHints(codebase)}` : '',
     standardsBrief(codebase, request + ' ' + task.title) ? `MANDATORY STANDARDS (a checker will reject violations):\n${standardsBrief(codebase, request + ' ' + task.title)}` : '',
     `CURRENT FILES:\n${renderFiles(files)}`,

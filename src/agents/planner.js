@@ -8,6 +8,7 @@ Split the request into the FEWEST tasks that work (usually 1-4), each implemente
 Each task produces code AND its own tests: a separate Tester agent writes the tests inside every task. So NEVER add a task for "write/add tests", "run the tests", "verify" or "update the README/docs": the factory runs the tests and writes the docs itself.
 A full-stack feature is normally one backend task and one frontend task.
 Every task needs concrete, testable acceptance criteria. Do not invent requirements; if something is ambiguous, state your assumption in "assumptions".
+PROJECT DOCUMENTATION is given and is authoritative: it defines the business rules, formulas, data and API. Use it. NEVER ask a question the documentation answers, and never assume something it contradicts. When the request says rules apply "as they stand at that moment", or the documentation says rules are stored in data that users can edit, the code must read those rules at run time from where they are stored and must not hard-code them.
 If the request is unclear in a way that changes what you would build, add it to "questions" with the assumption you will make if nobody answers. Do not ask about trivia.
 Reply with ONLY JSON:
 {"assumptions":["..."],"questions":[{"question":"...","assumption":"what you will do if unanswered"}],"tasks":[{"title":"...","acceptance":["observable behaviour 1","..."],"files":["likely/path.ext"]}]}`;
@@ -41,6 +42,7 @@ export async function plan({ llm, log, config, request, codebase, done = [], cha
     `REQUEST:\n${request}`,
     change ? `CHANGE_REQUEST (arrived mid-run, must be incorporated; plan ONLY the remaining work):\n${change}` : '',
     done.length ? `ALREADY DONE (do not redo):\n${done.map((t) => `- ${t.title}`).join('\n')}` : '',
+    codebase.docs ? `PROJECT DOCUMENTATION (authoritative):\n${codebase.docs}` : '',
     `CODEBASE: ${codebase.summary}\nSTACK: ${codebase.stack}\nTESTS RUN WITH: ${codebase.testCmd}`,
     `FILES (first 120):\n${codebase.files.slice(0, 120).join('\n')}`,
   ]

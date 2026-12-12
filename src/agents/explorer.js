@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { detectStack, listFiles, trunc } from '../tools.js';
 import { FatalError } from '../llm.js';
-import { isTestFile, sunsetAgentRules } from '../context.js';
+import { isTestFile, sunsetAgentRules, projectDocs } from '../context.js';
 
 // Agent 1 - EXPLORER. Understands the codebase BEFORE anything is planned.
 // Deterministic facts (stack, test command, files) + a short model summary.
@@ -39,5 +39,5 @@ export async function explore({ repo, config, llm, log }) {
     if (e instanceof FatalError) throw e;
     log.event('explorer_llm_fallback', { error: e.message });
   }
-  return { stack: det.stack, pm: det.pm || '', frameworks: det.frameworks || [], checks: det.checks || {}, envCmds: det.envCmds || [], dbCmds: det.dbCmds || [], web: det.web || { startCmd: '' }, sunsetRules: (det.frameworks || []).includes('sunset-ui') ? sunsetAgentRules(repo) : '', testCmd, setupCmd: det.setupCmd, files, summary, conventions, testSample };
+  return { stack: det.stack, pm: det.pm || '', frameworks: det.frameworks || [], checks: det.checks || {}, envCmds: det.envCmds || [], dbCmds: det.dbCmds || [], web: det.web || { startCmd: '' }, sunsetRules: (det.frameworks || []).includes('sunset-ui') ? sunsetAgentRules(repo) : '', testCmd, setupCmd: det.setupCmd, files, summary, conventions, testSample, docs: projectDocs(repo) };
 }

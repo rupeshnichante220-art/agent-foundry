@@ -49,6 +49,32 @@ export function noSunset() {
 export const NO_SUNSET_RULE =
   'NO SUNSET UI: do not import anything from the Sunset UI package (sunset-ui) in new or changed code, and do not add new dependencies on it. Build new UI with plain React elements, semantic HTML and the project\'s own existing components and styles. Give every interactive element an accessible name.';
 
+// README.md plus every markdown file under docs/ (the project's own description of its business rules and API).
+// The agents are told to treat it as authoritative, so they stop guessing what the docs already say.
+export function projectDocs(repo, max = 28000) {
+  const out = [];
+  const add = (rel) => {
+    try {
+      const t = fs.readFileSync(path.join(repo, rel), 'utf8').trim();
+      if (t) out.push(`### ${rel}\n${t}`);
+    } catch {}
+  };
+  add('README.md');
+  const walk = (dir, depth) => {
+    let ents = [];
+    try { ents = fs.readdirSync(path.join(repo, dir), { withFileTypes: true }); } catch { return; }
+    for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
+      const rel = path.posix.join(dir, e.name);
+      if (e.isDirectory() && depth < 2 && !/^(node_modules|\.git)$/.test(e.name)) walk(rel, depth + 1);
+      else if (e.isFile() && /\.md$/i.test(e.name)) add(rel);
+    }
+  };
+  walk('docs', 0);
+  let text = out.join('\n\n');
+  if (text.length > max) text = text.slice(0, max) + '\n...[docs truncated]';
+  return text;
+}
+
 export function standardsBrief(codebase, text = '', checklistFile) {
   if (noSunset()) return NO_SUNSET_RULE;
   let md = '';

@@ -16,6 +16,7 @@ export async function writeTests({ llm, ws, codebase, task, written }) {
     `TASK: ${task.title}`,
     `ACCEPTANCE CRITERIA:\n${task.acceptance.map((a) => `- ${a}`).join('\n') || '- (none given)'}`,
     `STACK: ${codebase.stack}   TEST COMMAND: ${codebase.testCmd}`,
+    codebase.docs ? `PROJECT DOCUMENTATION (authoritative; test against its rules):\n${codebase.docs.slice(0, 12000)}` : '',
     stackHints(codebase) ? `STACK NOTES:\n${stackHints(codebase)}` : '',
     `SOURCE JUST WRITTEN:\n${renderFiles(written)}`,
     sample ? `SAMPLE EXISTING TEST (${codebase.testSample}) - copy this style:\n${sample.slice(0, 8000)}` : 'No existing tests found; use the standard framework for this stack.',
