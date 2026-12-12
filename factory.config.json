@@ -9,7 +9,7 @@
     "retries": 4,
     "serverErrorWaitMs": 15000,
     "temperature": 0.2,
-    "maxOutputTokens": 4096,
+    "maxOutputTokens": 10000,
     "pricePer1kTokens": 0
   },
   "budgets": {

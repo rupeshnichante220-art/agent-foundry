@@ -130,7 +130,10 @@ export class LLM {
         lastProblem = e.message;
       }
       this.log.event('llm_invalid_output', { role, attempt: i, problem: lastProblem });
-      prompt = `${user}\n\nYour previous reply was rejected: ${lastProblem}\nReply with ONLY one valid JSON object, no prose, no markdown fences.`;
+      const cutOff = /unterminated|unexpected end|end of json/i.test(lastProblem);
+      prompt = cutOff
+        ? `${user}\n\nYour previous reply was CUT OFF because it was too long, so the JSON was incomplete. Reply again with a much SHORTER answer: only the files and edits for the most important part of the work, at most about 200 lines of code in total, small files, prefer search/replace edits over whole files, no long comments. Reply with ONLY one valid JSON object.`
+        : `${user}\n\nYour previous reply was rejected: ${lastProblem}\nReply with ONLY one valid JSON object, no prose, no markdown fences.`;
     }
     throw new Error(`${role} returned invalid JSON ${tries} times: ${lastProblem}`);
   }
