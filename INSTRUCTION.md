@@ -16,6 +16,7 @@ FACTORY_API_KEY      model key
 FACTORY_GITHUB_TOKEN token for clone / push / issues (omit to use SSH or a signed-in git)
 FACTORY_REPORT_URL   status server (optional)     FACTORY_TEAM_TOKEN  its bearer token
 ```
+`FACTORY_UI_KIT=none` forbids the Sunset UI package in new code: the coder is told to use plain React and the app's own components, and the standards gate rejects any added import from `sunset-ui`. (The package must still be installable if the existing app already depends on it.)
 Optional: `FACTORY_TEST_COMMAND`, `FACTORY_ENV_SETUP` (commands separated by `;;`), `FACTORY_ISSUE_POLL_MS`, `FACTORY_ASK_WAIT_MS`.
 Tuned for a shared model at ~12-15 tokens/s: a model call may take up to 10 minutes, a 502/503 waits 15 s before retrying, and the factory runs ONE agent at a time (the host asks teams not to run many in parallel). Keep prompts focused: the server caches the start of a prompt, so the factory keeps its system prompts stable.
 Budgets and the git identity live in `factory.config.json`.

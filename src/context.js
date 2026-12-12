@@ -41,7 +41,16 @@ import { ROOT } from './config.js';
 
 // Give the coder/tester the relevant slice of the standards up front (cheaper than
 // failing the standards gate): Sunset rules for UI repos.
+// FACTORY_UI_KIT=none: new code must not use the Sunset UI package (the owner's decision). The app's existing wrapper
+// components stay usable; only direct imports from the package in new or changed code are forbidden.
+export function noSunset() {
+  return /^(none|off|plain|no)$/i.test(process.env.FACTORY_UI_KIT || '');
+}
+export const NO_SUNSET_RULE =
+  'NO SUNSET UI: do not import anything from the Sunset UI package (sunset-ui) in new or changed code, and do not add new dependencies on it. Build new UI with plain React elements, semantic HTML and the project\'s own existing components and styles. Give every interactive element an accessible name.';
+
 export function standardsBrief(codebase, text = '', checklistFile) {
+  if (noSunset()) return NO_SUNSET_RULE;
   let md = '';
   try {
     md = fs.readFileSync(checklistFile || path.join(ROOT, 'standards', 'checklist.md'), 'utf8');

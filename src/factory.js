@@ -13,6 +13,7 @@ import { checkStandards } from './agents/standards.js';
 import { reviewDiff } from './agents/reviewer.js';
 import { readmeSection, factoryMd } from './docs.js';
 import { webCheck } from './webcheck.js';
+import { noSunset, NO_SUNSET_RULE } from './context.js';
 import * as gh from './github.js';
 
 const stamp = () => new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
@@ -250,8 +251,9 @@ export async function runFactory(opts) {
         diff,
         task,
         sunset: (state.codebase.frameworks || []).includes('sunset-ui'),
+        noSunset: noSunset(),
         readFile: (p) => ws.read(p),
-        extraRules: state.codebase.sunsetRules || '',
+        extraRules: noSunset() ? NO_SUNSET_RULE : state.codebase.sunsetRules || '',
       });
       if (!std.pass) {
         git(repo, 'reset', '-q');

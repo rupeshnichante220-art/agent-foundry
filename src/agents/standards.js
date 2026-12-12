@@ -18,11 +18,12 @@ const SECRET_RES = [
 ];
 const FRONTIER_RE = /api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com/; // scan-allow
 
-export function deterministicChecks(diff) {
+export function deterministicChecks(diff, { noSunset = false } = {}) {
   const added = diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++'));
   const v = [];
   for (const line of added) {
     for (const [re, what] of SECRET_RES) if (re.test(line)) v.push({ rule: 'no-secrets', detail: `possible ${what}: ${trunc(line, 80)}` });
+    if (noSunset && /\bfrom\s*['"][^'"]*sunset-ui[^'"]*['"]|\brequire\(\s*['"][^'"]*sunset-ui/.test(line)) v.push({ rule: 'ui/no-sunset-ui', detail: `Sunset UI must not be used in new code: ${trunc(line, 80)}` });
     if (FRONTIER_RE.test(line)) v.push({ rule: 'open-models-only', detail: `frontier provider referenced: ${trunc(line, 80)}` });
   }
   return v;
@@ -79,8 +80,8 @@ export function loadChecklist(file) {
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '(no checklist found)';
 }
 
-export async function checkStandards({ llm, log, diff, task, checklistFile, sunset = false, readFile, extraRules = '' }) {
-  const det = [...deterministicChecks(diff), ...(sunset ? sunsetChecks(diff, readFile) : [])];
+export async function checkStandards({ llm, log, diff, task, checklistFile, sunset = false, noSunset = false, readFile, extraRules = '' }) {
+  const det = [...deterministicChecks(diff, { noSunset }), ...(sunset && !noSunset ? sunsetChecks(diff, readFile) : [])];
   if (det.length) return { pass: false, violations: det, source: 'deterministic' };
   try {
     const r = await llm.json({

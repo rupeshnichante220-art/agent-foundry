@@ -228,3 +228,12 @@ test('reporter: a lost pipeline message is resent before anything else, and done
   assert.equal(pipelineAttempts, 2, 'pipeline was sent again after the first one failed');
   assert.equal(seen[seen.length - 1], 'done');
 });
+
+test('FACTORY_UI_KIT=none rejects new Sunset UI imports and leaves other code alone', async () => {
+  const { deterministicChecks } = await import('../../src/agents/standards.js');
+  const bad = "+++ b/a.tsx\n+import { Button } from '@coditas-ai/sunset-ui';\n";
+  const ok = "+++ b/a.tsx\n+import { useState } from 'react';\n+import { DataTable } from '../components/DataTable';\n";
+  assert.equal(deterministicChecks(bad).length, 0, 'allowed by default');
+  assert.equal(deterministicChecks(bad, { noSunset: true })[0].rule, 'ui/no-sunset-ui');
+  assert.equal(deterministicChecks(ok, { noSunset: true }).length, 0);
+});
