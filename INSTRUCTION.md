@@ -38,7 +38,7 @@ Use `--repo <folder>` for a local clone, `--no-watch` to exit after finishing in
 | verify | database reset, tests, type check, build, browser tests | gate `verify` |
 | docs | README section, `FACTORY.md`, logs committed | `FACTORY.md` |
 
-Live view: `node bin/monitor.js` and open http://localhost:8787 (reads `factory-logs/status.json`).
+Live view: `node bin/monitor.js [repo folder]`, then open http://localhost:8787 (reads `factory-logs/status.json`; with no folder it follows the newest run under `work/` and `samples/`).
 Raw trail: `factory-logs/events.jsonl`; every prompt and response: `factory-logs/calls/`.
 
 ## 5. While it runs

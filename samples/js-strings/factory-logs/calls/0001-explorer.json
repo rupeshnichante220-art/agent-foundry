@@ -1,0 +1,12 @@
+{
+  "ts": "2026-12-12T07:23:37.098Z",
+  "role": "explorer",
+  "model": "qwen3-coder-next",
+  "system": "You summarise a codebase for other engineers. Reply with ONLY JSON: {\"summary\":\"<=150 words: purpose, layout, where source and tests live\",\"conventions\":[\"short rule observed in the code\", \"...\"]}",
+  "user": "FILES (first 150):\nREADME.md\nfactory-logs/events.jsonl\nfactory-logs/status-outbox.jsonl\nfactory-logs/status.json\npackage.json\nsrc/strings.js\ntest/strings.test.js\n\nREADME:\n# js-strings\n\nTiny string helper library. Source in `src/`, tests in `test/` (run with `npm test`).\n\n\nMANIFEST package.json:\n{\n  \"name\": \"js-strings\",\n  \"version\": \"1.0.0\",\n  \"type\": \"module\",\n  \"scripts\": { \"test\": \"node --test\" }\n}\n\n\nSAMPLE TEST test/strings.test.js:\nimport { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { capitalize } from '../src/strings.js';\n\ntest('capitalize uppercases the first letter', () => {\n  assert.equal(capitalize('hello'), 'Hello');\n});\n\ntest('capitalize rejects non-strings', () => {\n  assert.throws(() => capitalize(5), TypeError);\n});\n",
+  "response": "{\"summary\":\"js-strings is a tiny string helper library providing utility functions like capitalize. Source code resides in src/strings.js, tests in test/strings.test.js, and logs are in factory-logs/. Run tests via npm test.\",\"conventions\":[\"ES modules (type: module)\",\"Node.js native test runner\",\"assert/strict for assertions\",\"camelCase function names\",\"JSDoc-style comments implied by test clarity\"]}",
+  "tokens": {
+    "input": 276,
+    "output": 87
+  }
+}
