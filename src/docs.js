@@ -49,7 +49,7 @@ One orchestrator drives seven agents, each with one job and a structured hand-of
 4. **Coder**: implements one task: new files whole, existing files by small search/replace edits (faster, and it cannot drop code it did not see).
 5. **Tester**: writes tests in the project's own framework.
 6. **Standards checker + Reviewer**: two independent checks of the diff (rules, then correctness against the acceptance criteria).
-7. **Browser Tester**: starts the app, opens it in a real browser, plans and runs click-through steps from the live page, and keeps screenshots in `factory-logs/screenshots/`.
+7. **Browser Tester**: starts the app, opens it in a real browser, plans and runs click-through steps from the live page, and keeps screenshots in \`factory-logs/screenshots/\`.
 Each task is committed and pushed only after the gates below pass. New GitHub issues are read as new stories and re-planned into the task list.
 Only the factory commits, under its own git identity (\`${config.gitIdentity.name}\`).
 
