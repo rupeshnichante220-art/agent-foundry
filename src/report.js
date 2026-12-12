@@ -131,30 +131,63 @@ export class Reporter {
     this.trailing.unref?.();
   }
 
-  async sendNow(msg) {
-    try {
-      fs.writeFileSync(path.join(this.runDir, 'status.json'), JSON.stringify(this.local(), null, 2));
-    } catch {}
+  // one HTTP attempt; never throws. Logs every outcome.
+  async post(msg) {
     const url = this.endpoint();
-    if (!url) return false;
     try {
       const token = process.env[this.cfg.tokenEnv || 'FACTORY_TEAM_TOKEN'] || '';
+      // pipeline and done matter most (stages unlock everything, done sets the finish time): give them longer
+      const timeout = msg.type === 'heartbeat' ? this.cfg.timeoutMs : Math.max(this.cfg.timeoutMs, 15000);
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify(msg),
-        signal: AbortSignal.timeout(this.cfg.timeoutMs),
+        signal: AbortSignal.timeout(timeout),
       });
       let problems;
       if (res.status === 400) problems = (await res.text().catch(() => '')).slice(0, 300);
       this.log.event('report_sent', { kind: msg.type, ok: res.ok, status: res.status, ...(problems ? { problems } : {}) });
-      if (!res.ok) this.queue(msg);
-      return res.ok;
+      return { ok: res.ok, status: res.status, problems };
     } catch (e) {
       this.log.event('report_failed', { kind: msg.type, error: e.message });
-      this.queue(msg);
-      return false;
+      return { ok: false, status: 0, error: e.message };
     }
+  }
+
+  // The server rejects everything until it has the stage list. If the first pipeline message was lost
+  // (timeout, 5xx), send it again before anything else; concurrent callers share one attempt.
+  ensurePipeline() {
+    if (this.pipelineOk) return Promise.resolve(true);
+    if (!this.pipelinePromise) {
+      this.pipelinePromise = this.post(this.stagesMessage())
+        .then((r) => {
+          if (r.ok) this.pipelineOk = true;
+          else this.queue(this.stagesMessage());
+          return r.ok;
+        })
+        .finally(() => { this.pipelinePromise = null; });
+    }
+    return this.pipelinePromise;
+  }
+
+  async sendNow(msg) {
+    try {
+      fs.writeFileSync(path.join(this.runDir, 'status.json'), JSON.stringify(this.local(), null, 2));
+    } catch {}
+    if (!this.endpoint()) return false;
+    if (msg.type === 'pipeline') {
+      const ok = await this.ensurePipeline();
+      return ok;
+    }
+    if (!this.pipelineOk) await this.ensurePipeline();
+    let r = await this.post(msg);
+    if (!r.ok && r.status === 400 && /stages first|pipeline/i.test(r.problems || '')) {
+      // the server lost or never got our stage list: resend it, then retry this message once
+      this.pipelineOk = false;
+      if (await this.ensurePipeline()) r = await this.post(msg);
+    }
+    if (!r.ok) this.queue(msg);
+    return r.ok;
   }
 
   queue(msg) {

@@ -188,3 +188,43 @@ test('edits: a large file the model saw only partly cannot be rewritten whole', 
   assert.match(r.error, /only saw partly/);
   assert.ok(resolveChanges(ws, { files: [{ path: 'new.js', content: 's' }] }, { truncated: new Set(['big.js']) }).files);
 });
+
+test('reporter: a lost pipeline message is resent before anything else, and done is not lost', async () => {
+  const http = await import('node:http');
+  const os = await import('node:os');
+  const fsx = await import('node:fs');
+  const pathx = await import('node:path');
+  const { Reporter } = await import('../../src/report.js');
+  const seen = [];
+  let pipelineAttempts = 0;
+  let hasStages = false;
+  const srv = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (d) => (b += d));
+    req.on('end', () => {
+      const m = JSON.parse(b);
+      seen.push(m.type);
+      if (m.type === 'pipeline') {
+        pipelineAttempts++;
+        if (pipelineAttempts === 1) return res.writeHead(503).end('busy'); // first one is lost
+        hasStages = true;
+        return res.writeHead(202).end('{}');
+      }
+      if (!hasStages) return res.writeHead(400).end('{"error":"invalid event","problems":["send your stages first (type \\"pipeline\\")"]}');
+      res.writeHead(202).end('{}');
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const dir = fsx.mkdtempSync(pathx.join(os.tmpdir(), 'rep-'));
+  const log = { event() {}, humanCount: () => 0 };
+  const state = { stage: 'setup', tasks: [], usage: { calls: 0, byModel: {} }, startedAt: new Date().toISOString(), commits: [] };
+  const rep = new Reporter({ config: { report: { url: `http://127.0.0.1:${srv.address().port}`, intervalMs: 60000, timeoutMs: 2000 } }, state, log, runDir: dir });
+  await rep.start();
+  state.outcome = 'success';
+  const ok = await rep.done();
+  rep.stopTimer();
+  srv.close();
+  assert.equal(ok, true, 'done was accepted');
+  assert.equal(pipelineAttempts, 2, 'pipeline was sent again after the first one failed');
+  assert.equal(seen[seen.length - 1], 'done');
+});
