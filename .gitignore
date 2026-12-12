@@ -9,3 +9,7 @@ status-outbox.jsonl
 browser-check*.png
 .tmp/
 work/
+
+samples/*/factory-logs/
+samples/*/FACTORY.md
+samples/*/.git/
