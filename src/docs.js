@@ -42,13 +42,14 @@ export function factoryMd({ state, config, log, humanNotes }) {
 Outcome of the last run: **${state.outcome}**. Run id \`${state.runId}\`. Logs and every prompt are in \`factory-logs/\`.
 
 ## How this factory works
-One orchestrator drives six agents, each with one job and a structured hand-off:
+One orchestrator drives seven agents, each with one job and a structured hand-off:
 1. **Setup**: install dependencies, start the database, reset sample data.
 2. **Explorer**: reads the repo (stack, test/type-check/build commands, layout) before anything is planned.
 3. **Planner**: turns the request into small tasks with acceptance criteria, and lists questions and assumptions.
-4. **Coder**: implements one task, writing whole files.
+4. **Coder**: implements one task: new files whole, existing files by small search/replace edits (faster, and it cannot drop code it did not see).
 5. **Tester**: writes tests in the project's own framework.
 6. **Standards checker + Reviewer**: two independent checks of the diff (rules, then correctness against the acceptance criteria).
+7. **Browser Tester**: starts the app, opens it in a real browser, plans and runs click-through steps from the live page, and keeps screenshots in `factory-logs/screenshots/`.
 Each task is committed and pushed only after the gates below pass. New GitHub issues are read as new stories and re-planned into the task list.
 Only the factory commits, under its own git identity (\`${config.gitIdentity.name}\`).
 
@@ -57,6 +58,7 @@ Only the factory commits, under its own git identity (\`${config.gitIdentity.nam
 - Final run: ${t.current ? `${t.current.passed} passing, ${t.current.failed} failing` : 'n/a'}; ${t.written} new test(s) written by the Tester.
 - Gates per task: tests ${rate('tests')}, type check ${rate('typecheck')}, standards ${rate('standards')}, review ${rate('review')}.
 - Final verification (fresh database reset, tests, type check, build): ${rate('verify')}.
+- Browser check of the running app: ${(() => { const g = gates.filter((x) => x.gate === 'browser'); return g.length ? g.map((x) => (x.pass ? 'passed' : 'FAILED') + ' (' + x.detail.split(';')[0] + ')').join(', ') : 'not run'; })()}.
 - Test verdicts come from running the real test command, never from a model's opinion.
 
 ## Decisions it made, and why
