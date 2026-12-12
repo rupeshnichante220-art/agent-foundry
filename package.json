@@ -9,7 +9,8 @@
     "monitor": "node bin/monitor.js",
     "test": "node --test \"test/unit/*.test.js\"",
     "drill": "node test/drills.js",
-    "browser": "node bin/browser-check.js", "scan": "node bin/scan.js"
+    "browser": "node bin/browser-check.js",
+    "scan": "node bin/scan.js"
   },
-  "engines": { "node": ">=20" }
+  "engines": { "node": ">=22" }
 }

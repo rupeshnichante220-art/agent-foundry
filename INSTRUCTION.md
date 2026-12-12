@@ -1,8 +1,8 @@
 # INSTRUCTION: run the factory, start a job, follow it
 
 ## 1. What you need
-- Node 22+, Git. For full-stack repos also pnpm 10 (or the repo's package manager) and Docker (for databases).
-  For browser tests: `npx playwright install chromium`.
+- Node 22+ (the built-in WebSocket is used by the browser check), Git. For full-stack repos also pnpm 10 (or the repo's package manager) and Docker (for databases).
+  The built-in browser check uses the Chrome or Edge you already have; only a repo's own Playwright tests need `npx playwright install chromium`.
 - Behind a company proxy that re-signs HTTPS ("self-signed certificate in certificate chain" from npm, pnpm or Playwright): set `NODE_OPTIONS=--use-system-ca` first so Node trusts the Windows certificate store.
 - An OpenAI-compatible model endpoint (URL + key) serving a free or open-weight model.
 - A GitHub token (or SSH access) that can clone and push to the target repository.
@@ -66,7 +66,7 @@ tests passed/failed, human interventions, token usage by model) and `done` at th
 ## 7. Check your setup before a real job
 `npm test && npm run drill && npm run scan`
 
-Full demo on a throwaway copy of the sample (Windows, any tab): `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1`
+Full demo on a throwaway copy of the sample: `bash scripts/demo.sh` (macOS / Linux / Git Bash) or `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1` (Windows, any tab).
 
 ## 8. Troubleshooting: endpoint security software
 Installing a Node project writes thousands of files, and managed antivirus / endpoint-protection agents can react to that. Signs: the factory
