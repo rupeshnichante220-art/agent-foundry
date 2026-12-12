@@ -13,3 +13,5 @@ work/
 samples/*/factory-logs/
 samples/*/FACTORY.md
 samples/*/.git/
+
+problem.md
