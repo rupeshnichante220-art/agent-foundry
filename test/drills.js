@@ -520,6 +520,75 @@ async function drillWeb() {
   m3.server.close();
 }
 
+
+// ---- rehearsal on a real pnpm workspace + PostgreSQL in Docker (skipped when pnpm or Docker is not available)
+const sh2 = (cmd, cwd) => spawnSync(cmd, { cwd, shell: true, encoding: 'utf8' });
+const E = (path_, search, replace) => ({ path: path_, search, replace });
+const PIN_EDITS = [
+  E('apps/api/src/schema.ts', "import { pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';", "import { boolean, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';"),
+  E('apps/api/src/schema.ts', "  body: text('body').notNull().default('')," , "  body: text('body').notNull().default(''),\n  pinned: boolean('pinned').notNull().default(false),"),
+  E('apps/api/scripts/reset.ts', "  body TEXT NOT NULL DEFAULT '',", "  body TEXT NOT NULL DEFAULT '',\n  pinned BOOLEAN NOT NULL DEFAULT false,"),
+  E('apps/api/src/app.ts', "import { desc } from 'drizzle-orm';", "import { desc, eq } from 'drizzle-orm';"),
+  E('apps/api/src/app.ts', '.orderBy(desc(notes.createdAt), desc(notes.id))', '.orderBy(desc(notes.pinned), desc(notes.createdAt), desc(notes.id))'),
+  E('apps/api/src/app.ts', '  return app;\n}', "  app.patch('/api/notes/:id/pin', async (req, reply) => {\n    const id = Number((req.params as { id: string }).id);\n    if (!Number.isInteger(id)) return reply.code(400).send({ error: 'invalid id' });\n    const [current] = await db.select().from(notes).where(eq(notes.id, id));\n    if (!current) return reply.code(404).send({ error: 'note not found' });\n    const [row] = await db.update(notes).set({ pinned: !current.pinned }).where(eq(notes.id, id)).returning();\n    return row;\n  });\n\n  return app;\n}"),
+  E('apps/web/src/api.ts', 'export type Note = { id: number; title: string; body: string; createdAt: string };', 'export type Note = { id: number; title: string; body: string; pinned: boolean; createdAt: string };'),
+  E('apps/web/src/api.ts', 'export async function createNote(', "export async function togglePin(id: number): Promise<Note> {\n  const r = await fetch('/api/notes/' + id + '/pin', { method: 'PATCH' });\n  if (!r.ok) throw new Error('could not pin the note (' + r.status + ')');\n  return r.json();\n}\n\nexport async function createNote("),
+  E('apps/web/src/NotesPage.tsx', "import { createNote, fetchNotes } from './api';", "import { createNote, fetchNotes, togglePin } from './api';"),
+  E('apps/web/src/NotesPage.tsx', '  return (\n    <main>', "  const pin = useMutation({ mutationFn: togglePin, onSuccess: () => client.invalidateQueries({ queryKey: ['notes'] }) });\n\n  return (\n    <main>"),
+  E('apps/web/src/NotesPage.tsx', '          <li key={n.id}>{n.title}</li>', "          <li key={n.id}>\n            {n.title}\n            {n.pinned ? ' (pinned)' : ''}{' '}\n            <button type=\"button\" onClick={() => pin.mutate(n.id)}>\n              {n.pinned ? 'Unpin' : 'Pin'}\n            </button>\n          </li>"),
+];
+const PIN_API_TEST = "import { afterAll, describe, expect, it } from 'vitest';\nimport { buildApp } from '../src/app.js';\nimport { pool } from '../src/db.js';\n\nconst app = buildApp();\nafterAll(async () => {\n  await app.close();\n  await pool.end();\n});\n\ndescribe('pinning', () => {\n  it('toggles pinned and lists pinned notes first', async () => {\n    const a = (await app.inject({ method: 'POST', url: '/api/notes', payload: { title: 'pin-a' } })).json();\n    await app.inject({ method: 'POST', url: '/api/notes', payload: { title: 'pin-b' } });\n    const pinned = await app.inject({ method: 'PATCH', url: '/api/notes/' + a.id + '/pin' });\n    expect(pinned.json().pinned).toBe(true);\n    const list = (await app.inject({ method: 'GET', url: '/api/notes' })).json();\n    expect(list[0].id).toBe(a.id);\n    const again = await app.inject({ method: 'PATCH', url: '/api/notes/' + a.id + '/pin' });\n    expect(again.json().pinned).toBe(false);\n  });\n\n  it('returns 404 for an unknown note', async () => {\n    const r = await app.inject({ method: 'PATCH', url: '/api/notes/999999/pin' });\n    expect(r.statusCode).toBe(404);\n  });\n});\n";
+const PIN_WEB_TEST = "import { render, screen } from '@testing-library/react';\nimport { QueryClient, QueryClientProvider } from '@tanstack/react-query';\nimport { afterEach, describe, expect, it, vi } from 'vitest';\nimport { NotesPage } from '../src/NotesPage';\n\nafterEach(() => vi.restoreAllMocks());\n\ndescribe('pinned notes', () => {\n  it('marks a pinned note and offers to unpin it', async () => {\n    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([{ id: 1, title: 'Hello', body: '', pinned: true, createdAt: '2026-01-01' }]), { status: 200 }));\n    render(\n      <QueryClientProvider client={new QueryClient()}>\n        <NotesPage />\n      </QueryClientProvider>,\n    );\n    expect(await screen.findByText(/\\(pinned\\)/)).toBeTruthy();\n    expect(screen.getByText('Unpin')).toBeTruthy();\n  });\n});\n";
+
+async function drillFullstack() {
+  console.log('\nDRILL P - rehearsal on a pnpm workspace app with PostgreSQL in Docker: clone, install, database, tests, build, browser, push');
+  const tools = sh2('pnpm -v && docker info --format "{{.ServerVersion}}"', ROOT);
+  const { findBrowser } = await import('../src/browser.js');
+  if (tools.status !== 0) return console.log('  SKIP  pnpm or the Docker daemon is not available');
+  const dir = path.join(DRILL, 'p-fullstack');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  // the "remote": a bare repo holding the app on main
+  const bare = path.join(dir, 'remote.git');
+  const seed = path.join(dir, 'seed');
+  sh(dir, 'init', '-q', '--bare', '-b', 'main', bare);
+  fs.cpSync(path.join(ROOT, 'samples', 'pnpm-fullstack'), seed, { recursive: true, filter: (s) => !/[\\/](node_modules|dist|factory-logs)([\\/]|$)/.test(s) });
+  sh(seed, 'init', '-q', '-b', 'main');
+  sh(seed, 'config', 'user.name', 'seed');
+  sh(seed, 'config', 'user.email', 'seed@example.invalid');
+  sh(seed, 'add', '-A');
+  sh(seed, 'commit', '-q', '-m', 'seed');
+  sh(seed, 'remote', 'add', 'origin', bare);
+  sh(seed, 'push', '-q', 'origin', 'main');
+  const rx = await startReceiver();
+  const sc = scenario({
+    plan: { assumptions: ['Pinned notes are listed first.'], tasks: [{ title: 'Let users pin notes (API and UI)', acceptance: ['PATCH /api/notes/:id/pin toggles pinned', 'pinned notes are listed first', 'the page has a Pin/Unpin button'], files: ['apps/api/src/app.ts', 'apps/web/src/NotesPage.tsx'] }] },
+    coder: { t1: [{ edits: PIN_EDITS }] },
+    tester: { t1: { files: [{ path: 'apps/api/test/pin.test.ts', content: PIN_API_TEST }, { path: 'apps/web/test/pin.test.tsx', content: PIN_WEB_TEST }] } },
+    browser: [{ steps: [{ do: 'type', target: 'input[placeholder="Note title"]', value: 'Rehearsal note' }, { do: 'click', target: 'text=Add note' }, { do: 'expect', value: 'Rehearsal note' }, { do: 'click', target: 'text=Pin' }, { do: 'expect', value: '(pinned)' }], done: true }],
+  });
+  const mock = await startMock(sc);
+  const work = path.join(dir, 'work');
+  const r = await factory(['--repo-url', bare, '--workdir', work, '--request', 'Let users pin notes', '--no-watch'], baseEnv(mock, { NODE_OPTIONS: '--use-system-ca', FACTORY_REPORT_URL: rx.url, FACTORY_REPORT_INTERVAL_MS: '5000' }));
+  const logs = path.join(work, 'factory-logs');
+  const st0 = fs.existsSync(path.join(logs, 'state.json')) ? readJson(path.join(logs, 'state.json')) : { gates: [], tasks: [] };
+  const st = { ...st0, codebase: st0.codebase || {} };
+  if (!st0.codebase) console.log('  (factory exit ' + r.code + (r.code === 1073741845 ? ': the process was terminated from outside, most likely by endpoint security software reacting to the install. Check its quarantine/report and ask IT for an exclusion for this folder' : '') + ')\n' + r.out.slice(-1500));
+  const G = (name) => st.gates.filter((g) => g.gate === name);
+  check('P', 'detected a pnpm workspace with install, Docker, database, type-check and build commands', st.codebase.pm === 'pnpm' && /--frozen-lockfile/.test(st.codebase.setupCmd || '') && (st.codebase.envCmds || []).some((c) => /docker compose up/.test(c)) && (st.codebase.dbCmds || []).length > 0 && st.codebase.checks?.typecheck && st.codebase.checks?.build, JSON.stringify({ pm: st.codebase.pm, setup: st.codebase.setupCmd, env: st.codebase.envCmds, db: st.codebase.dbCmds, checks: st.codebase.checks }));
+  check('P', 'setup steps (pnpm install, docker compose up) succeeded', G('setup').length >= 2 && G('setup').every((g) => g.pass), JSON.stringify(G('setup')));
+  check('P', 'baseline: the existing API and web tests pass before any change', st.tests?.baseline?.failed === 0 && st.tests?.baseline?.passed >= 4, JSON.stringify(st.tests?.baseline));
+  check('P', 'the feature (API + UI edits) passed tests, type check, standards and review, and was committed', ['tests', 'typecheck', 'standards', 'review'].every((n) => G(n).some((g) => g.task === 't1' && g.pass)) && st.tasks[0]?.status === 'done', JSON.stringify(st.gates.filter((g) => g.task === 't1').map((g) => g.gate + ':' + g.pass)));
+  check('P', 'the database was reset and the final verify passed (tests, type check, build)', G('database').some((g) => g.pass) && G('verify').some((g) => g.pass) && G('build').every((g) => g.pass), JSON.stringify([G('database'), G('verify'), G('build')]).slice(0, 400));
+  if (findBrowser()) check('P', 'the app was started and clicked through in the browser (add a note, pin it, see "(pinned)")', G('browser').some((g) => g.pass && /5 step/.test(g.detail)), JSON.stringify(G('browser')));
+  const subjects = sh(bare, 'log', 'main', '--format=%an|%s').stdout;
+  check('P', 'the factory pushed to main on the remote under its own identity', /factory-bot\|factory\(t1\)/.test(subjects) && /factory-bot\|factory: README, FACTORY\.md/.test(subjects), subjects);
+  check('P', 'run succeeded and the final done message was sent', r.code === 0 && st.outcome === 'success' && rx.posts.at(-1)?.type === 'done', r.out.slice(-400));
+  mock.server.close();
+  rx.server.close();
+  sh2('docker compose down', work);
+}
+
 async function drillBudget() {
   console.log('\nDRILL G - token budget exhausted mid-run');
   const { dir, repo, runs } = freshRepo('g-budget');
@@ -537,7 +606,7 @@ async function drillBudget() {
 
 fs.mkdirSync(DRILL, { recursive: true });
 const only = process.argv[2];
-const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk, M: drillBrowser, N: drillEdits, O: drillWeb };
+const all = { A: drillHappy, B: drillDeadUrl, C: drillChange, D: drillCrash, E: drillGuard, F: drillBlocked, G: drillBudget, H: drillCsharp, I: drillSplitRepo, J: drillGithub, K: drillWatch, L: drillAsk, M: drillBrowser, N: drillEdits, O: drillWeb, P: drillFullstack };
 for (const [k, fn] of Object.entries(all)) if (!only || only.toUpperCase() === k) await fn();
 
 const failed = results.filter((r) => !r.ok);

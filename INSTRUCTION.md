@@ -67,3 +67,9 @@ tests passed/failed, human interventions, token usage by model) and `done` at th
 `npm test && npm run drill && npm run scan`
 
 Full demo on a throwaway copy of the sample (Windows, any tab): `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1`
+
+## 8. Troubleshooting: endpoint security software
+Installing a Node project writes thousands of files, and managed antivirus / endpoint-protection agents can react to that. Signs: the factory
+process dies suddenly (exit code 1073741845 on Windows, `0x40000015`) during `pnpm install`, or a script such as `bin/run.js` vanishes
+from the folder. Restore it with `git checkout -- bin/run.js`, look in the security product's report/quarantine for the file, and ask your IT
+team to exclude the factory folder and its `work/` folder BEFORE a real run. Do not rely on turning protection off yourself.

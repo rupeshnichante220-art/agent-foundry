@@ -1,0 +1,13 @@
+{
+  "name": "notes-app",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present run dev",
+    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "build": "pnpm -r --if-present run build",
+    "db:up": "docker compose up -d --wait",
+    "db:reset": "pnpm --filter api run db:reset"
+  }
+}
